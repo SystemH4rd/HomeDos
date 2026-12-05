@@ -1,7 +1,7 @@
 /* Offline shell only: no API responses, tokens, boards or attachments enter this cache. */
 'use strict';
-const CACHE='homedos-shell-v1';
-const ASSETS=["./", "styles.css?v=5", "auth.css?v=6", "file-viewer.css?v=1", "shared-board.css?v=2", "pdf-export.css?v=4", "responsive.css?v=4", "comfort.css?v=1", "next-version.css?v=1", "usability.css?v=3", "app.js?v=13", "auth-config.js?v=4", "sync.js?v=5", "file-viewer.js?v=1", "shared-board.js?v=4", "editor-drafts.js?v=1", "device-session.js?v=2", "auth.js?v=8", "pdf-export.js?v=4", "resilience.js?v=1", "vendor/supabase.js"];
+const CACHE='homedos-shell-v2';
+const ASSETS=["./", "styles.css?v=5", "auth.css?v=6", "file-viewer.css?v=1", "shared-board.css?v=2", "pdf-export.css?v=4", "responsive.css?v=4", "comfort.css?v=1", "next-version.css?v=1", "usability.css?v=3", "app.js?v=14", "auth-config.js?v=4", "sync.js?v=5", "file-viewer.js?v=1", "shared-board.js?v=5", "editor-drafts.js?v=1", "device-session.js?v=2", "auth.js?v=9", "pdf-export.js?v=4", "resilience.js?v=2", "vendor/supabase.js"];
 
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('homedos-shell-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
