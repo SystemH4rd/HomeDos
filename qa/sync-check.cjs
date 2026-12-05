@@ -11,11 +11,11 @@ function mount(){
  return {dom,w,edit:code=>w.editOrbit(code)};
 }
 function server(){
- const rows=new Map(),files=new Map(),calls=[];let fail=false,paused=null;
+ const rows=new Map(),files=new Map(),calls=[],uploads=[];let fail=false,paused=null;
  const client={from:()=>({select:()=>({eq:(_,user)=>({maybeSingle:async()=>{if(paused)await paused;if(fail)return {error:{}};return {data:rows.get(user)?copy(rows.get(user)):null};},single:async()=>({data:copy(rows.get(user))})})})}),
  rpc:async(name,p)=>{calls.push(name);if(fail)return {error:{}};const user=client.user,row=rows.get(user);if((row?.revision||0)!==p.p_expected_revision)return {error:{code:'40001'}};const revision=(row?.revision||0)+1;rows.set(user,{workspace:copy(p.p_workspace),revision});return {data:revision};},
- storage:{from:()=>({upload:async(p,b)=>{if(fail)return {error:{}};if(files.has(p))return {error:{statusCode:'409'}};files.set(p,b);return {};},download:async p=>files.has(p)?{data:files.get(p)}:{error:{}}})}};
- return {client,rows,files,calls,set fail(v){fail=v},set paused(v){paused=v}};
+ storage:{from:()=>({upload:async(p,b)=>{uploads.push(p);if(fail)return {error:{}};if(files.has(p))return {error:{statusCode:'409'}};files.set(p,b);return {};},download:async p=>files.has(p)?{data:files.get(p)}:{error:{}}})}};
+ return {client,rows,files,calls,uploads,set fail(v){fail=v},set paused(v){paused=v}};
 }
 (async()=>{
  const s=server();s.client.user='alice';let x=mount();x.w.OrbitCanvas.activateUser('alice');await x.w.OrbitSync.connect(s.client,'alice');assert.equal(s.rows.get('alice').revision,1);
@@ -31,8 +31,9 @@ function server(){
 
  // Network failure preserves edits; explicit retry publishes them.
  s.fail=true;x.edit("board().name='Без мережі';save()");await x.w.OrbitSync.flush();assert.equal(s.rows.get('alice').workspace.boards[0].name,'Онлайн проєкт');assert.match(x.w.document.querySelector('#save-status').textContent,/недоступна/);s.fail=false;await x.w.OrbitSync.flush();assert.equal(s.rows.get('alice').workspace.boards[0].name,'Без мережі');
+ const uploadsBeforeStale=s.uploads.length;
  // A stale second device must never overwrite the first device's newer revision.
- y.edit("board().name='Інший пристрій';save()");await y.w.OrbitSync.flush();assert.equal(s.rows.get('alice').workspace.boards[0].name,'Без мережі');assert.equal(y.w.OrbitCanvas.getBoard().name,'Інший пристрій');assert.match(y.w.document.querySelector('#save-status').textContent,/Конфлікт/);
+ y.edit("board().name='Інший пристрій';save()");await y.w.OrbitSync.flush();assert.equal(s.rows.get('alice').workspace.boards[0].name,'Без мережі');assert.equal(y.w.OrbitCanvas.getBoard().name,'Інший пристрій');assert.match(y.w.document.querySelector('#save-status').textContent,/Конфлікт/);assert.equal(s.uploads.length,uploadsBeforeStale,'Existing cloud attachments must not be uploaded again after a new-device load');
  y.w.confirm=()=>true;let downloaded=false;y.edit('download=()=>{}');
  // OrbitCanvas captures the original download function, so stub its browser URL API.
  y.w.URL.createObjectURL=()=>{downloaded=true;return 'blob:test'};y.w.URL.revokeObjectURL=()=>{};y.w.HTMLAnchorElement.prototype.click=()=>{};

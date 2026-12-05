@@ -1,0 +1,29 @@
+name: Free service availability
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '19 8 * * *'
+permissions:
+  contents: read
+jobs:
+  public-endpoints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check published site and auth service without user data
+        shell: python
+        run: |
+          import json, re, urllib.request
+          site = 'https://systemh4rd.github.io/HomeDos/'
+          def get(url, headers=None):
+              with urllib.request.urlopen(urllib.request.Request(url, headers=headers or {}), timeout=25) as r:
+                  assert r.status == 200
+                  return r.read().decode()
+          html = get(site)
+          assert 'resilience.js' in html and 'auth.js' in html
+          config = get(site + 'auth-config.js')
+          project = re.search(r"url:'([^']+)'", config).group(1)
+          key = re.search(r"publishableKey:'([^']+)'", config).group(1)
+          health = json.loads(get(project + '/auth/v1/health', {'apikey': key}))
+          assert isinstance(health, dict)
+          print('Public site and authentication endpoint are reachable. No accounts or records changed.')

@@ -15,3 +15,4 @@
 .trash-item>div{flex:1;min-width:0;overflow-wrap:anywhere}.trash-item small{display:block;opacity:.75;margin-top:5px}
 #trash-dialog{max-width:650px}#trash-items{max-height:50vh;overflow:auto}
 @media(max-width:600px){.canvas-toolbar{max-width:calc(100% - 24px);overflow-x:auto}.selection-actions{max-height:150px;overflow:auto}.trash-item{flex-wrap:wrap}.trash-item>div{flex-basis:100%}}
+.recovery-actions{display:flex;flex-direction:column;gap:10px}.recovery-actions .btn,.recovery-row{white-space:normal;overflow-wrap:anywhere;min-height:44px}.recovery-row{display:flex;width:100%;margin:8px 0;text-align:left;justify-content:flex-start}#recovery-dialog p{line-height:1.7}#recovery-open.offline{border:1px solid var(--mint)}
