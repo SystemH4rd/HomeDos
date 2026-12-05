@@ -11,6 +11,8 @@ function key(c){return 'orbit.cloud.v1.'+c.user;}
 function metadata(c){try{return JSON.parse(localStorage.getItem(key(c)))||{};}catch{return {};}}
 function remember(c,workspace,revision){localStorage.setItem(key(c),JSON.stringify({revision,snapshot:JSON.stringify(workspace)}));}
 function current(c){return context===c;}
+function later(c){if(!current(c)||c.conflict)return;clearTimeout(c.retryTimer);c.retryDelay=Math.min(120000,(c.retryDelay||7500)*2);c.retryTimer=setTimeout(async()=>{if(!current(c)||c.conflict)return;if(!navigator.onLine){later(c);return;}if(c.ready)await flush(c);else try{await pull(c);}catch{later(c);}},c.retryDelay);}
+
 function fileIds(workspace){return [...new Set(workspace.boards.flatMap(b=>[...b.nodes,...(b.trash||[]).map(item=>item.node)].map(n=>n.fileId).filter(Boolean)))];}
 function path(c,id){if(typeof id!=='string'||!/^[a-zA-Z0-9_-]{1,128}$/.test(id))throw Error('invalid_file');return c.user+'/'+id;}
 async function pull(c){
@@ -21,6 +23,7 @@ async function pull(c){
  const local=api.getWorkspace(),meta=metadata(c),changed=JSON.stringify(local)!==before;
  if(data){
   if(!api.validWorkspace(data.workspace))throw Error('invalid_workspace');
+  for(const id of fileIds(data.workspace))c.files.add(id);
   const dirty=meta.snapshot?JSON.stringify(local)!==meta.snapshot:!api.isStarter();
   if((dirty||changed)&&meta.revision!==data.revision){c.conflict=true;status(c,'Є зміни на іншому пристрої. Локальну копію збережено.',true);retry.textContent='Відкрити хмарну копію';return;}
   c.revision=data.revision;
@@ -31,6 +34,7 @@ async function pull(c){
 }
 async function flush(c){
  if(!current(c)||!c.ready||c.conflict||c.running)return;
+ if(!navigator.onLine){c.dirty=true;status(c,'Лише на пристрої — немає мережі',true);later(c);return;}
  c.running=true;
  try{
   while(c.dirty&&current(c)){
@@ -49,15 +53,15 @@ async function flush(c){
    c.revision=Number(data);remember(c,workspace,c.revision);
    c.dirty=JSON.stringify(api.getWorkspace())!==JSON.stringify(workspace);
   }
-  if(current(c))status(c,'Збережено онлайн');
- }catch{c.dirty=true;status(c,'Лише на пристрої — хмара недоступна',true);}
+  if(current(c)){clearTimeout(c.retryTimer);c.retryDelay=0;status(c,'Збережено онлайн');}
+ }catch{c.dirty=true;status(c,'Лише на пристрої — хмара недоступна',true);later(c);}
  finally{c.running=false;}
 }
 async function connect(client,user){
- clearTimeout(timer);const c={client,user,ready:false,dirty:false,revision:0,files:new Set(),running:false,conflict:false};context=c;retry.textContent='Повторити синхронізацію';
- try{await pull(c);}catch{status(c,'Лише на пристрої — перевірте підключення Supabase',true);}
+ clearTimeout(timer);clearTimeout(context?.retryTimer);const c={client,user,ready:false,dirty:false,revision:0,files:new Set(),running:false,conflict:false};context=c;retry.textContent='Повторити синхронізацію';
+ try{await pull(c);}catch{status(c,'Лише на пристрої — перевірте підключення Supabase',true);later(c);}
 }
-async function disconnect(){const c=context;clearTimeout(timer);if(c)await flush(c);context=null;label.textContent='Без входу — збереження на пристрої';retry.hidden=true;}
+async function disconnect(){const c=context;clearTimeout(timer);if(c)await flush(c);clearTimeout(c?.retryTimer);context=null;label.textContent='Без входу — збереження на пристрої';retry.hidden=true;}
 document.addEventListener('orbit:save',()=>{const c=context;if(!c||applying)return;c.dirty=true;status(c,c.conflict?'Конфлікт змін — локальна копія збережена':'Збережено на пристрої; очікує хмари',c.conflict);clearTimeout(timer);timer=setTimeout(()=>flush(c),700);});
 retry.onclick=async()=>{
  const c=context;if(!c)return;
@@ -73,7 +77,7 @@ retry.onclick=async()=>{
    applying=true;try{api.replaceWorkspace(data.workspace);}finally{applying=false;}
    remember(c,data.workspace,data.revision);c.revision=data.revision;c.conflict=false;c.ready=true;c.dirty=false;retry.textContent='Повторити синхронізацію';status(c,'Збережено онлайн');
   }catch{status(c,'Не вдалося відкрити хмарну копію',true);}
- }else if(c.ready)await flush(c);else await connect(c.client,c.user);
+ }else if(c.ready)await flush(c);else try{await pull(c);}catch{later(c);}
 };
 window.addEventListener('online',()=>{if(context&&!context.conflict)retry.click();});
 window.addEventListener('beforeunload',e=>{if(context&&(context.dirty||context.running)){e.preventDefault();e.returnValue='';}});
