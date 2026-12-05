@@ -16,7 +16,7 @@ const {PGlite}=require('@electric-sql/pglite'),fs=require('node:fs'),path=requir
  await db.exec(`set role authenticated;select set_config('request.jwt.claim.sub','${alice}',false);`);
  const workspace=JSON.stringify({version:1,boards:[{id:'one',name:'Private',nodes:[],edges:[]}]});
  let result=await db.query('select public.orbit_save_workspace($1::jsonb,0) as revision',[workspace]);assert.equal(Number(result.rows[0].revision),1);
- await assert.rejects(db.query('select public.orbit_save_workspace($1::jsonb,0)',[workspace]),e=>e.code==='40001');
+ await assert.rejects(db.query('select public.orbit_save_workspace($1::jsonb,0)',[workspace]),e=>e.code==='PT409');
  result=await db.query('select public.orbit_save_workspace($1::jsonb,1) as revision',[workspace]);assert.equal(Number(result.rows[0].revision),2);
  await assert.rejects(db.exec("update public.orbit_workspaces set revision=999"),e=>e.code==='42501');
  await db.query("insert into storage.objects values('orbit-files',$1)",[alice+'/file']);

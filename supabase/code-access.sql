@@ -64,7 +64,7 @@ begin
  update public.orbit_collab_boards b set board=p_board,revision=b.revision+1,updated_at=now()
  where b.id=p_id and b.enabled and b.revision=p_revision
  and (b.owner_id=caller or exists(select 1 from public.orbit_collab_members m where m.owner_id=b.owner_id and m.user_id=caller)) returning b.revision into next_revision;
- if next_revision is null then raise exception 'Board changed or access revoked' using errcode='40001';end if;
+ if next_revision is null then raise exception 'Board changed or access revoked' using errcode='PT409';end if;
  return next_revision;
 end $$;
 revoke all on function orbit_private.save_collab(uuid,jsonb,bigint) from public,anon;

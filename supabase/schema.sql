@@ -26,7 +26,7 @@ begin
   update public.orbit_workspaces set workspace=p_workspace, revision=revision+1, updated_at=now()
    where user_id=owner_id and revision=p_expected_revision returning revision into next_revision;
  end if;
- if next_revision is null then raise exception 'Workspace changed on another device' using errcode = '40001'; end if;
+ if next_revision is null then raise exception 'Workspace changed on another device' using errcode = 'PT409'; end if;
  return next_revision;
 end;
 $$;
