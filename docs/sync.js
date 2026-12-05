@@ -45,7 +45,7 @@ async function flush(c){
    }
    if(!current(c))return;
    const {data,error}=await c.client.rpc('orbit_save_workspace',{p_workspace:workspace,p_expected_revision:c.revision});
-   if(!current(c))return;if(error){if(error.code==='40001'){c.conflict=true;retry.textContent='Відкрити хмарну копію';status(c,'Конфлікт змін. Локальна копія збережена.',true);return;}throw error;}
+   if(!current(c))return;if(error){if(['40001','PT409'].includes(error.code)){c.conflict=true;retry.textContent='Відкрити хмарну копію';status(c,'Конфлікт змін. Локальна копія збережена.',true);return;}throw error;}
    c.revision=Number(data);remember(c,workspace,c.revision);
    c.dirty=JSON.stringify(api.getWorkspace())!==JSON.stringify(workspace);
   }
